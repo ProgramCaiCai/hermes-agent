@@ -1394,11 +1394,18 @@ def _is_verification_artifact_cleanup(command: str) -> bool:
         return False
 
     operand = argv[2]
-    temp_dir = os.path.realpath(tempfile.gettempdir())
+    lexical_temp_dir = tempfile.gettempdir()
+    temp_dir = os.path.realpath(lexical_temp_dir)
     basename = os.path.basename(operand)
-    if operand != os.path.join(temp_dir, basename):
+    allowed_operand = os.path.join(temp_dir, basename)
+    # macOS exposes /tmp as a stable system alias for /private/tmp. Accept only
+    # that exact lexical alias; arbitrary symlinked temp dirs remain rejected.
+    if sys.platform == "darwin" and lexical_temp_dir == "/tmp":
+        lexical_operand = os.path.join(lexical_temp_dir, basename)
+    else:
+        lexical_operand = None
+    if operand not in (allowed_operand, lexical_operand):
         return False
-
     target = os.path.realpath(operand)
     if os.path.dirname(target) != temp_dir:
         return False
